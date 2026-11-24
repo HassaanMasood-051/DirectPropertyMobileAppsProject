@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme.dart';
 import 'property.dart';
@@ -15,6 +16,26 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _types = ['House', 'Apartment', 'Plot', 'Commercial'];
   String _selectedType = 'House';
   String _search = '';
+  bool _isOwner = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRole();
+  }
+
+  Future<void> _loadRole() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    final row = await client
+        .from('profiles')
+        .select('role')
+        .eq('id', uid)
+        .maybeSingle();
+    if (!mounted) return;
+    setState(() => _isOwner = row?['role'] == 'owner');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +53,17 @@ class _HomeScreenState extends State<HomeScreen> {
       return matchesType && matchesSearch;
     }).toList();
 
-    return Scaffold(
-      body: SafeArea(
+      return Scaffold(
+        floatingActionButton: _isOwner
+            ? FloatingActionButton.extended(
+                backgroundColor: AppColors.red,
+                foregroundColor: Colors.white,
+                onPressed: () => context.go('/add-property'),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Property'),
+              )
+            : null,
+        body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

@@ -1,3 +1,4 @@
+import 'features/properties/add_property_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,7 +11,6 @@ import 'features/home/home_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'features/splash/splash_screen.dart';
-//import 'features/properties/add_property_screen.dart';
 
 class _ComingSoon extends StatelessWidget {
   final String title;
@@ -47,6 +47,9 @@ final appRouter = GoRouter(
         path: '/welcome', builder: (context, state) => const WelcomeScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (context, state) => const SignUpScreen()),
+    GoRoute(
+    path: '/add-property',
+    builder: (context, state) => const AddPropertyScreen()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => MainShell(shell: shell),
       branches: [
