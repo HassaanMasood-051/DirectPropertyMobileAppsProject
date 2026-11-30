@@ -1,7 +1,15 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+// AuthService is a service class that wraps Supabase Authentication.
+// It exposes signUp, signIn and signOut. 
+// Each returns null on success or an error message on failure, so the UI screens can simply show the error or navigate to Home.
+// The screens depend on it, but it doesn't know anything about the UI.
+
 class AuthService {
   final _client = Supabase.instance.client;
+  //_client is the phone line to Supabase. 
+  // Supabase.instance.client is the connection that main.dart set up at startup with your URL and key.
+  // Every action below uses this line.
 
   /// Returns null on success, or an error message.
   Future<String?> signUp({

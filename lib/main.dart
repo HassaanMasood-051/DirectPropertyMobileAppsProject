@@ -1,5 +1,6 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+//Riverpod helps different widgets share data and stay updated when that data changes.
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/env.dart';

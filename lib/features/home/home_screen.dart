@@ -261,3 +261,10 @@ class _PropertyCardState extends State<_PropertyCard> {
     );
   }
 }
+
+//The home feature has a Property model that defines what a property is,
+// and a Home screen that displays a list of properties. We build one reusable 
+// card widget and a ListView builds a card for each item in the list, so adding data 
+//never requires changing the UI code. Currently it uses sample data, and the next step
+// connects it to the Supabase properties table. The shell holds the bottom navigation,
+// and the profile screen reads the logged-in user and handles logout.

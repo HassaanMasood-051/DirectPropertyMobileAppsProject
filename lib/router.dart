@@ -1,3 +1,10 @@
+// This file is like a map and the security guard of our app. It answers two questions:
+// Which scren belongs to which address?
+// Who is allowed to enter?
+
+// Part 1: The imports (lines 1 to 12)
+
+
 import 'features/properties/add_property_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -75,3 +82,7 @@ final appRouter = GoRouter(
     ),
   ],
 );
+
+//Anywhere in the app, this one line changes the screen:
+// dart
+// context.go('/home');

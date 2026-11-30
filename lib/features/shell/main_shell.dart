@@ -54,3 +54,8 @@ class MainShell extends StatelessWidget {
     );
   }
 }
+
+// main_shell.dart builds the bottom navigation bar.
+// Home, Favorites, Messages and Profile appear inside this frame, 
+// so the bar stays at the bottom while the content above changes. 
+// That's why router.dart has StatefulShellRoute. It's what connects the 4 tabs to this frame.
