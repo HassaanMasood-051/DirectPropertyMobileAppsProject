@@ -1,11 +1,3 @@
-// This file is like a map and the security guard of our app. It answers two questions:
-// Which scren belongs to which address?
-// Who is allowed to enter?
-
-// Part 1: The imports (lines 1 to 12)
-
-
-import 'features/properties/add_property_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -14,8 +6,11 @@ import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/signup_screen.dart';
 import 'features/auth/welcome_screen.dart';
+import 'features/favorites/favorites_screen.dart';
 import 'features/home/home_screen.dart';
+import 'features/home/property_details_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/properties/add_property_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'features/splash/splash_screen.dart';
 
@@ -55,18 +50,24 @@ final appRouter = GoRouter(
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (context, state) => const SignUpScreen()),
     GoRoute(
-    path: '/add-property',
-    builder: (context, state) => const AddPropertyScreen()),
+        path: '/add-property',
+        builder: (context, state) => const AddPropertyScreen()),
+    GoRoute(
+      path: '/property/:id',
+      builder: (context, state) =>
+          PropertyDetailsScreen(propertyId: state.pathParameters['id']!),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => MainShell(shell: shell),
       branches: [
         StatefulShellBranch(routes: [
-          GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
+          GoRoute(
+              path: '/home', builder: (context, state) => const HomeScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
               path: '/favorites',
-              builder: (context, state) => const _ComingSoon('Favorites')),
+              builder: (context, state) => const FavoritesScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(
@@ -82,7 +83,3 @@ final appRouter = GoRouter(
     ),
   ],
 );
-
-//Anywhere in the app, this one line changes the screen:
-// dart
-// context.go('/home');

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme.dart';
 import 'property.dart';
+import 'property_card.dart';
+import 'property_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -13,15 +15,58 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  static const _types = ['House', 'Apartment', 'Plot', 'Commercial'];
-  String _selectedType = 'House';
+  static const _types = ['All', 'House', 'Apartment', 'Plot', 'Commercial'];
+  final _svc = PropertyService();
+
+  String _type = 'All';
   String _search = '';
   bool _isOwner = false;
+  bool _loading = true;
+  String? _error;
+  List<Property> _all = [];
+  Set<String> _favs = {};
 
   @override
   void initState() {
     super.initState();
+    _load();
     _loadRole();
+    PropertyService.changes.addListener(_reloadFavs);
+  }
+
+  @override
+  void dispose() {
+    PropertyService.changes.removeListener(_reloadFavs);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final results = await Future.wait([_svc.approved(), _svc.favoriteIds()]);
+      if (!mounted) return;
+      setState(() {
+        _all = results[0] as List<Property>;
+        _favs = results[1] as Set<String>;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not load properties. Check your internet.';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _reloadFavs() async {
+    try {
+      final ids = await _svc.favoriteIds();
+      if (mounted) setState(() => _favs = ids);
+    } catch (_) {}
   }
 
   Future<void> _loadRole() async {
@@ -37,6 +82,19 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _isOwner = row?['role'] == 'owner');
   }
 
+  Future<void> _toggleFav(Property p) async {
+    final on = !_favs.contains(p.id);
+    setState(() => on ? _favs.add(p.id) : _favs.remove(p.id));
+    try {
+      await _svc.setFavorite(p.id, on);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => on ? _favs.remove(p.id) : _favs.add(p.id));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Could not update favorite')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fullName = Supabase.instance.client.auth.currentUser
@@ -44,26 +102,26 @@ class _HomeScreenState extends State<HomeScreen> {
         'there';
     final firstName = fullName.split(' ').first;
 
-    final results = sampleProperties.where((p) {
-      final matchesType = p.type == _selectedType;
-      final q = _search.trim().toLowerCase();
-      final matchesSearch = q.isEmpty ||
+    final q = _search.trim().toLowerCase();
+    final results = _all.where((p) {
+      final okType = _type == 'All' || p.typeLabel == _type;
+      final okSearch = q.isEmpty ||
           p.title.toLowerCase().contains(q) ||
           p.location.toLowerCase().contains(q);
-      return matchesType && matchesSearch;
+      return okType && okSearch;
     }).toList();
 
-      return Scaffold(
-        floatingActionButton: _isOwner
-            ? FloatingActionButton.extended(
-                backgroundColor: AppColors.red,
-                foregroundColor: Colors.white,
-                onPressed: () => context.go('/add-property'),
-                icon: const Icon(Icons.add),
-                label: const Text('Add Property'),
-              )
-            : null,
-        body: SafeArea(
+    return Scaffold(
+      floatingActionButton: _isOwner
+          ? FloatingActionButton.extended(
+              backgroundColor: AppColors.red,
+              foregroundColor: Colors.white,
+              onPressed: () => context.go('/add-property'),
+              icon: const Icon(Icons.add),
+              label: const Text('Add Property'),
+            )
+          : null,
+      body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -88,8 +146,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: const BoxDecoration(
                         color: AppColors.surface, shape: BoxShape.circle),
                     child: IconButton(
-                      icon: const Icon(Icons.notifications_none),
-                      onPressed: () {},
+                      icon: const Icon(Icons.refresh),
+                      onPressed: _load,
                     ),
                   ),
                 ],
@@ -100,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: TextField(
                 onChanged: (v) => setState(() => _search = v),
                 decoration: InputDecoration(
-                  hintText: 'Search properties...',
+                  hintText: 'Search by title or area...',
                   hintStyle: const TextStyle(color: AppColors.textMuted),
                   prefixIcon:
                       const Icon(Icons.search, color: AppColors.textMuted),
@@ -124,9 +182,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 separatorBuilder: (context, index) => const SizedBox(width: 10),
                 itemBuilder: (context, i) {
                   final t = _types[i];
-                  final selected = t == _selectedType;
+                  final selected = t == _type;
                   return GestureDetector(
-                    onTap: () => setState(() => _selectedType = t),
+                    onTap: () => setState(() => _type = t),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       alignment: Alignment.center,
@@ -143,128 +201,56 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Expanded(
-              child: results.isEmpty
-                  ? const Center(
-                      child: Text('No properties found',
-                          style: TextStyle(color: AppColors.textMuted)))
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                      itemCount: results.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 16),
-                      itemBuilder: (context, i) =>
-                          _PropertyCard(property: results[i]),
-                    ),
-            ),
+            Expanded(child: _body(results)),
           ],
         ),
       ),
     );
   }
-}
 
-class _PropertyCard extends StatefulWidget {
-  final Property property;
-  const _PropertyCard({required this.property});
-
-  @override
-  State<_PropertyCard> createState() => _PropertyCardState();
-}
-
-class _PropertyCardState extends State<_PropertyCard> {
-  bool _saved = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = widget.property;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(20),
-      child: SizedBox(
-        height: 210,
-        child: Stack(
-          fit: StackFit.expand,
+  Widget _body(List<Property> results) {
+    if (_loading) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.red));
+    }
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Placeholder photo. Real listing photos come in Step 6.
-            Image.asset('assets/images/house.png',
-                fit: BoxFit.cover, alignment: Alignment.centerRight),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xE60B0607)],
-                  stops: [0.4, 1.0],
-                ),
-              ),
-            ),
-            Positioned(
-              top: 10,
-              right: 10,
-              child: Container(
-                decoration: const BoxDecoration(
-                    color: Colors.black45, shape: BoxShape.circle),
-                child: IconButton(
-                  icon: Icon(
-                    _saved ? Icons.favorite : Icons.favorite_border,
-                    color: _saved ? AppColors.red : Colors.white,
-                  ),
-                  onPressed: () => setState(() => _saved = !_saved),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 14,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                        color: AppColors.red,
-                        borderRadius: BorderRadius.circular(8)),
-                    child: Text(p.listingType,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w600)),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p.title,
-                                style: const TextStyle(
-                                    fontSize: 17, fontWeight: FontWeight.w700)),
-                            Text(p.location,
-                                style: const TextStyle(
-                                    fontSize: 12, color: AppColors.textMuted)),
-                          ],
-                        ),
-                      ),
-                      Text(p.price,
-                          style: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ],
-              ),
+            Text(_error!, style: const TextStyle(color: AppColors.textMuted)),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(140, 44)),
+              onPressed: _load,
+              child: const Text('Retry'),
             ),
           ],
         ),
+      );
+    }
+    if (results.isEmpty) {
+      return const Center(
+          child: Text('No properties found',
+              style: TextStyle(color: AppColors.textMuted)));
+    }
+    return RefreshIndicator(
+      color: AppColors.red,
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 90),
+        itemCount: results.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 16),
+        itemBuilder: (context, i) {
+          final p = results[i];
+          return PropertyCard(
+            property: p,
+            isFavorite: _favs.contains(p.id),
+            onTap: () => context.push('/property/${p.id}'),
+            onFavorite: () => _toggleFav(p),
+          );
+        },
       ),
     );
   }
 }
-
-//The home feature has a Property model that defines what a property is,
-// and a Home screen that displays a list of properties. We build one reusable 
-// card widget and a ListView builds a card for each item in the list, so adding data 
-//never requires changing the UI code. Currently it uses sample data, and the next step
-// connects it to the Supabase properties table. The shell holds the bottom navigation,
-// and the profile screen reads the logged-in user and handles logout.
