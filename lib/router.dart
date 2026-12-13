@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme.dart';
+import 'features/auth/gate_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/signup_screen.dart';
 import 'features/auth/welcome_screen.dart';
@@ -13,6 +14,7 @@ import 'features/profile/profile_screen.dart';
 import 'features/properties/add_property_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'features/splash/splash_screen.dart';
+import 'features/staff/staff_home_screen.dart';
 
 class _ComingSoon extends StatelessWidget {
   final String title;
@@ -39,7 +41,7 @@ final appRouter = GoRouter(
         loc == '/welcome' || loc == '/login' || loc == '/signup';
 
     if (loc == '/splash') return null;
-    if (loggedIn && isAuthPage) return '/home';
+    if (loggedIn && isAuthPage) return '/gate';
     if (!loggedIn && !isAuthPage) return '/welcome';
     return null;
   },
@@ -49,6 +51,9 @@ final appRouter = GoRouter(
         path: '/welcome', builder: (context, state) => const WelcomeScreen()),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (context, state) => const SignUpScreen()),
+    GoRoute(path: '/gate', builder: (context, state) => const GateScreen()),
+    GoRoute(
+        path: '/staff', builder: (context, state) => const StaffHomeScreen()),
     GoRoute(
         path: '/add-property',
         builder: (context, state) => const AddPropertyScreen()),

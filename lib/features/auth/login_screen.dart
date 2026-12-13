@@ -46,7 +46,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));
     } else {
-      context.go('/home');
+      context.go('/gate');
     }
   }
 
