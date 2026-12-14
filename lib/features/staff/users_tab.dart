@@ -13,17 +13,40 @@ class UsersTab extends StatefulWidget {
 
 class _UsersTabState extends State<UsersTab> {
   final _svc = StaffService();
-  late Future<List<Map<String, dynamic>>> _future;
+  List<Map<String, dynamic>> _users = [];
+  bool _loading = true;
+  String? _error;
   String _q = '';
 
   @override
   void initState() {
     super.initState();
-    _future = _svc.users(['customer', 'owner']);
+    _load();
   }
 
-  void _reload() =>
-      setState(() => _future = _svc.users(['customer', 'owner']));
+  Future<void> _load({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final rows = await _svc.users(['customer', 'owner']);
+      if (!mounted) return;
+      setState(() {
+        _users = rows;
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        if (!silent) _error = 'Could not load users.';
+      });
+    }
+  }
 
   Future<void> _toggle(Map<String, dynamic> u) async {
     final blocked = u['is_blocked'] == true;
@@ -36,14 +59,17 @@ class _UsersTabState extends State<UsersTab> {
           : '$name will not be able to sign in or post listings.',
       action: blocked ? 'Unblock' : 'Block',
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
+
+    // Flip the button right away, then confirm with the server.
+    setState(() => u['is_blocked'] = !blocked);
     try {
       await _svc.setBlocked(u['id'] as String, !blocked);
-      if (!mounted) return;
-      toast(context, blocked ? 'User unblocked' : 'User blocked');
-      _reload();
+      if (mounted) toast(context, blocked ? 'User unblocked' : 'User blocked');
     } catch (_) {
       if (mounted) toast(context, 'Action failed. Please try again.');
+    } finally {
+      if (mounted) _load(silent: true);
     }
   }
 
@@ -66,96 +92,90 @@ class _UsersTabState extends State<UsersTab> {
           ),
         ),
         const SizedBox(height: 12),
-        Expanded(
-          child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: _future,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const Center(
-                    child: CircularProgressIndicator(color: AppColors.red));
-              }
-              if (snap.hasError) {
-                return Center(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(140, 44)),
-                    onPressed: _reload,
-                    child: const Text('Could not load. Retry'),
-                  ),
-                );
-              }
-              final users = snap.data!.where((u) {
-                final s =
-                    '${u['full_name']} ${u['email']}'.toLowerCase();
-                return _q.isEmpty || s.contains(_q);
-              }).toList();
-              if (users.isEmpty) {
-                return const Center(
-                    child: Text('No users found',
-                        style: TextStyle(color: AppColors.textMuted)));
-              }
-              return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                itemCount: users.length,
-                separatorBuilder: (context, i) => const SizedBox(height: 10),
-                itemBuilder: (context, i) {
-                  final u = users[i];
-                  final blocked = u['is_blocked'] == true;
-                  final name = (u['full_name'] as String?) ?? '?';
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16)),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundColor: AppColors.background,
-                          child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-                              style: const TextStyle(color: AppColors.red)),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700)),
-                              Text('${u['email']}',
-                                  style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted)),
-                              const SizedBox(height: 4),
-                              Text(
-                                blocked
-                                    ? '${u['role']} • BLOCKED'
-                                    : '${u['role']}',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: blocked
-                                        ? AppColors.red
-                                        : AppColors.textMuted,
-                                    fontWeight: FontWeight.w600),
-                              ),
-                            ],
-                          ),
-                        ),
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(86, 38)),
-                          onPressed: () => _toggle(u),
-                          child: Text(blocked ? 'Unblock' : 'Block'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
-          ),
-        ),
+        Expanded(child: _body()),
       ],
+    );
+  }
+
+  Widget _body() {
+    if (_loading) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.red));
+    }
+    if (_error != null) {
+      return Center(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(140, 44)),
+          onPressed: _load,
+          child: Text('$_error Retry'),
+        ),
+      );
+    }
+    final users = _users.where((u) {
+      final s = '${u['full_name']} ${u['email']}'.toLowerCase();
+      return _q.isEmpty || s.contains(_q);
+    }).toList();
+    if (users.isEmpty) {
+      return const Center(
+          child: Text('No users found',
+              style: TextStyle(color: AppColors.textMuted)));
+    }
+    return RefreshIndicator(
+      color: AppColors.red,
+      onRefresh: () => _load(silent: true),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        itemCount: users.length,
+        separatorBuilder: (context, i) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          final u = users[i];
+          final blocked = u['is_blocked'] == true;
+          final name = (u['full_name'] as String?) ?? '?';
+          return Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: AppColors.background,
+                  child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                      style: const TextStyle(color: AppColors.red)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text('${u['email']}',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppColors.textMuted)),
+                      const SizedBox(height: 4),
+                      Text(
+                        blocked ? '${u['role']} • BLOCKED' : '${u['role']}',
+                        style: TextStyle(
+                            fontSize: 12,
+                            color:
+                                blocked ? AppColors.red : AppColors.textMuted,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(86, 38)),
+                  onPressed: () => _toggle(u),
+                  child: Text(blocked ? 'Unblock' : 'Block'),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -17,32 +17,63 @@ class _ListingsTabState extends State<ListingsTab> {
   static const _statuses = ['pending', 'approved', 'rejected'];
   final _svc = StaffService();
   String _status = 'pending';
-  late Future<List<Map<String, dynamic>>> _future;
+  List<Map<String, dynamic>> _rows = [];
+  bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _future = _svc.listings(_status);
+    _load();
   }
 
-  void _reload() => setState(() => _future = _svc.listings(_status));
-
-  Future<void> _refresh() async {
-    _reload();
+  Future<void> _load({bool silent = false}) async {
+    final requested = _status;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
-      await _future;
-    } catch (_) {}
+      final rows = await _svc.listings(requested);
+      if (!mounted || requested != _status) return;
+      setState(() {
+        _rows = rows;
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (!mounted || requested != _status) return;
+      setState(() {
+        _loading = false;
+        if (!silent) _error = 'Could not load listings.';
+      });
+    }
+  }
+
+  void _pick(String s) {
+    if (s == _status) return;
+    setState(() {
+      _status = s;
+      _rows = [];
+    });
+    _load();
   }
 
   Future<void> _change(String id, String status, {String? reason}) async {
+    // Update the screen right away, then confirm with the server.
+    setState(() => _rows.removeWhere((r) => r['id'] == id));
     try {
       await _svc.setStatus(id, status, reason: reason);
-      if (!mounted) return;
-      toast(context,
-          status == 'approved' ? 'Listing approved' : 'Listing rejected');
-      _reload();
+      if (mounted) {
+        toast(context,
+            status == 'approved' ? 'Listing approved' : 'Listing rejected');
+      }
     } catch (_) {
       if (mounted) toast(context, 'Action failed. Please try again.');
+    } finally {
+      if (mounted) _load(silent: true);
     }
   }
 
@@ -74,10 +105,7 @@ class _ListingsTabState extends State<ListingsTab> {
               final s = _statuses[i];
               final selected = s == _status;
               return GestureDetector(
-                onTap: () {
-                  _status = s;
-                  _reload();
-                },
+                onTap: () => _pick(s),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   alignment: Alignment.center,
@@ -93,44 +121,39 @@ class _ListingsTabState extends State<ListingsTab> {
           ),
         ),
         const SizedBox(height: 12),
-        Expanded(
-          child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: _future,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const Center(
-                    child: CircularProgressIndicator(color: AppColors.red));
-              }
-              if (snap.hasError) {
-                return Center(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(140, 44)),
-                    onPressed: _reload,
-                    child: const Text('Could not load. Retry'),
-                  ),
-                );
-              }
-              final rows = snap.data!;
-              if (rows.isEmpty) {
-                return Center(
-                    child: Text('No $_status listings',
-                        style: const TextStyle(color: AppColors.textMuted)));
-              }
-              return RefreshIndicator(
-                color: AppColors.red,
-                onRefresh: _refresh,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  itemCount: rows.length,
-                  separatorBuilder: (context, i) => const SizedBox(height: 14),
-                  itemBuilder: (context, i) => _card(rows[i]),
-                ),
-              );
-            },
-          ),
-        ),
+        Expanded(child: _body()),
       ],
+    );
+  }
+
+  Widget _body() {
+    if (_loading) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.red));
+    }
+    if (_error != null) {
+      return Center(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(140, 44)),
+          onPressed: _load,
+          child: Text('$_error Retry'),
+        ),
+      );
+    }
+    if (_rows.isEmpty) {
+      return Center(
+          child: Text('No $_status listings',
+              style: const TextStyle(color: AppColors.textMuted)));
+    }
+    return RefreshIndicator(
+      color: AppColors.red,
+      onRefresh: () => _load(silent: true),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        itemCount: _rows.length,
+        separatorBuilder: (context, i) => const SizedBox(height: 14),
+        itemBuilder: (context, i) => _card(_rows[i]),
+      ),
     );
   }
 

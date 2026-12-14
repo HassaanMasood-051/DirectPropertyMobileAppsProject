@@ -1,12 +1,12 @@
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'core/theme.dart';
 import 'features/auth/gate_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/signup_screen.dart';
 import 'features/auth/welcome_screen.dart';
+import 'features/chat/chat_screen.dart';
+import 'features/chat/chats_screen.dart';
 import 'features/favorites/favorites_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/home/property_details_screen.dart';
@@ -15,22 +15,6 @@ import 'features/properties/add_property_screen.dart';
 import 'features/shell/main_shell.dart';
 import 'features/splash/splash_screen.dart';
 import 'features/staff/staff_home_screen.dart';
-
-class _ComingSoon extends StatelessWidget {
-  final String title;
-  const _ComingSoon(this.title);
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Text('$title coming soon',
-            style: const TextStyle(color: AppColors.textMuted)),
-      ),
-    );
-  }
-}
 
 final appRouter = GoRouter(
   initialLocation: '/splash',
@@ -62,6 +46,11 @@ final appRouter = GoRouter(
       builder: (context, state) =>
           PropertyDetailsScreen(propertyId: state.pathParameters['id']!),
     ),
+    GoRoute(
+      path: '/chat/:id',
+      builder: (context, state) =>
+          ChatScreen(conversationId: state.pathParameters['id']!),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => MainShell(shell: shell),
       branches: [
@@ -77,7 +66,7 @@ final appRouter = GoRouter(
         StatefulShellBranch(routes: [
           GoRoute(
               path: '/messages',
-              builder: (context, state) => const _ComingSoon('Messages')),
+              builder: (context, state) => const ChatsScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(

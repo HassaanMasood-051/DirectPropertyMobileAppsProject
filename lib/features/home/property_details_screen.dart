@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../chat/chat_service.dart';
 
 import '../../core/theme.dart';
 import 'property.dart';
@@ -22,6 +23,29 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
   bool _loading = true;
   String? _error;
   int _page = 0;
+    bool _contacting = false;
+
+  Future<void> _contact() async {
+    if (_contacting) return;
+    setState(() => _contacting = true);
+    try {
+      final id = await ChatService().startConversation(_p!.id);
+      if (!mounted) return;
+      context.push('/chat/$id');
+    } on PostgrestException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Could not open the chat.')));
+      }
+    } finally {
+      if (mounted) setState(() => _contacting = false);
+    }
+  }
 
   @override
   void initState() {
@@ -86,10 +110,8 @@ class _PropertyDetailsScreenState extends State<PropertyDetailsScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                 child: FilledButton(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('Chat with owner is coming next'))),
-                  child: const Text('Contact Owner'),
+                  onPressed: _contacting ? null : _contact,
+                  child: Text(_contacting ? 'Opening chat...' : 'Contact Owner'),
                 ),
               ),
             ),

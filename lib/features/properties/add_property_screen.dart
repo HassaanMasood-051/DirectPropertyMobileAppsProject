@@ -51,7 +51,8 @@ class _AddPropertyScreenState extends State<AddPropertyScreen> {
     final remaining = 10 - _photos.length;
     if (remaining <= 0) return;
 
-    final picked = await ImagePicker().pickMultiImage();
+    final picked = await ImagePicker()
+    .pickMultiImage(imageQuality: 70, maxWidth: 1600);
     if (picked.isEmpty) return;
 
     for (final x in picked.take(remaining)) {
