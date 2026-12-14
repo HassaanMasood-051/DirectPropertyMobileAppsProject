@@ -63,6 +63,15 @@ class ChatService {
     });
   }
 
+  /// True if I am the customer (buyer) in this conversation.
+  Future<bool> amBuyer(String conv) async {
+    final r = await _c
+        .from('conversations')
+        .select('buyer_id')
+        .eq('id', conv)
+        .single();
+    return r['buyer_id'] == myId;
+  }
   Future<void> markRead(String conv) async {
     await _c.rpc('mark_read', params: {'conv': conv});
   }

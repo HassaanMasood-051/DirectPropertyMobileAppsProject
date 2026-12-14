@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'features/properties/my_listings_screen.dart';
+import 'features/visits/visits_screen.dart';
 import 'features/auth/gate_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/signup_screen.dart';
@@ -46,6 +47,11 @@ final appRouter = GoRouter(
       builder: (context, state) =>
           PropertyDetailsScreen(propertyId: state.pathParameters['id']!),
     ),
+      GoRoute(
+        path: '/my-listings',
+        builder: (context, state) => const MyListingsScreen()),
+    GoRoute(
+        path: '/visits', builder: (context, state) => const VisitsScreen()),
     GoRoute(
       path: '/chat/:id',
       builder: (context, state) =>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../visits/visit_flow.dart';
 
 import '../../core/theme.dart';
 import 'chat_service.dart';
@@ -23,6 +24,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Map<String, dynamic>? _info;
   bool _marking = false;
   bool _sending = false;
+  bool _buyer = false;
 
   @override
   void initState() {
@@ -49,7 +51,12 @@ class _ChatScreenState extends State<ChatScreen> {
       final all = await _svc.conversations();
       final found = all.where((c) => c['id'] == widget.conversationId);
       if (!mounted || found.isEmpty) return;
-      setState(() => _info = found.first);
+      final buyer = await _svc.amBuyer(widget.conversationId);
+      if (!mounted) return;
+      setState(() {
+        _info = found.first;
+        _buyer = buyer;
+      });
     } catch (_) {}
   }
 
@@ -113,6 +120,16 @@ class _ChatScreenState extends State<ChatScreen> {
     final info = _info;
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          if (_buyer && info != null)
+            IconButton(
+              tooltip: 'Schedule a visit',
+              icon: const Icon(Icons.event_available_outlined,
+                  color: AppColors.red),
+              onPressed: () =>
+                  requestVisitFlow(context, info['property_id'] as String),
+            ),
+        ],
         leading: BackButton(
             onPressed: () =>
                 context.canPop() ? context.pop() : context.go('/messages')),
